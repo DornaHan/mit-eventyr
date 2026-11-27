@@ -604,6 +604,14 @@ body.focus { background: #FFFDF6; }
 .pr-name small { color: var(--muted); font-weight: 600; }
 .pr-tag { font-weight: 700; color: var(--muted); padding: 0 8px; }
 
+/* ---------- Web-app i fuld skærm ---------- */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html, body { overscroll-behavior: none; }
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  input, textarea, select { -webkit-user-select: text; user-select: text; }
+}
+
 /* ---------- Ro for dem der ønsker mindre bevægelse ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
