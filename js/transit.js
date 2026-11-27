@@ -42,19 +42,14 @@ const transitAll = () => TRANSIT_GROUPS.flatMap(g => g.cards).concat(transitCfg(
 const transitCard = id => transitAll().find(c => c.id === id);
 const transitCards = () => transitCfg().cards.map(transitCard).filter(Boolean);
 
-/* ---------- Forsiden: kortene ligger klar til ét tryk ---------- */
-function transitHomeHTML() {
-  const t = transitCfg(), cards = transitCards();
-  if (!t.enabled || !cards.length) return '';
-  return `<section class="card transit-home">
-    <h2>👣 Hvor skal jeg hen?</h2>
-    <div class="tr-quick">${cards.slice(0, 6).map(c => `<button class="tr-q" data-tr="${esc(c.id)}">${picto(c.icon, c.text, 'sm')}</button>`).join('')}</div>
-    ${cards.length > 6 ? `<button class="rt-other" id="trAll">Alle kort ▶</button>` : ''}
-  </section>`;
+/* ---------- Forsiden: en lille 👣-knap i topbaren (det er mest en forælder, der åbner kortene) ---------- */
+function transitTopBtn() {
+  const t = transitCfg();
+  if (!t.enabled || !transitCards().length) return '';
+  return `<button class="icon-btn" id="transitBtn" aria-label="Hvor skal jeg hen?" title="Hvor skal jeg hen?">👣</button>`;
 }
 function bindTransitHome() {
-  $$('[data-tr]').forEach(b => { b.onclick = () => { sfx('tap'); go('transitGo', { id: b.dataset.tr }); }; });
-  if ($('#trAll')) $('#trAll').onclick = () => { sfx('tap'); go('transit'); };
+  if ($('#transitBtn')) $('#transitBtn').onclick = () => { sfx('tap'); go('transit'); };
 }
 
 /* ---------- Alle kort ---------- */
@@ -158,8 +153,8 @@ function transitSettingsHTML() {
   const t = transitCfg(), chosen = new Set(t.cards);
   const groups = TRANSIT_GROUPS.concat((t.custom || []).length ? [{ name: 'Egne kort', cards: t.custom, own: true }] : []);
   return `<section class="card" id="trSettings"><h2>👣 På vej – kort til overgange</h2>
-    <p class="note">Når barnet skal fra ét sted til et andet, kan hun åbne et kort, der fylder hele skærmen og kun viser det, hun skal nu (fx 🍽️ Spise ved bordet). Kortet bliver på skærmen, mens hun går. Vælg de hverdagsting, der skal ligge klar på forsiden – de første 6 vises direkte.</p>
-    <div class="set-row"><label class="sr-label"><input type="checkbox" class="toggle" id="trOn" ${t.enabled ? 'checked' : ''}> Vis "Hvor skal jeg hen?" på forsiden</label></div>
+    <p class="note">Når barnet skal fra ét sted til et andet, kan hun åbne et kort, der fylder hele skærmen og kun viser det, hun skal nu (fx 🍽️ Spise ved bordet). Kortet bliver på skærmen, mens hun går. Kortene åbnes med 👣-knappen øverst på forsiden. Vælg de hverdagsting, der skal ligge klar.</p>
+    <div class="set-row"><label class="sr-label"><input type="checkbox" class="toggle" id="trOn" ${t.enabled ? 'checked' : ''}> Vis 👣-knappen på forsiden</label></div>
     ${groups.map(g => `<div class="opt-title">${g.name}</div>
       <div class="tr-choose">${g.cards.map(c => `<button class="tr-c ${chosen.has(c.id) ? 'on' : ''}" data-trc="${esc(c.id)}" aria-pressed="${chosen.has(c.id)}">${picto(c.icon, c.text, 'sm')}${chosen.has(c.id) ? `<span class="tr-badge">${t.cards.indexOf(c.id) + 1}</span>` : ''}${g.own ? `<span class="tr-del" data-trdel="${esc(c.id)}" role="button" aria-label="Slet kort">✕</span>` : ''}</button>`).join('')}</div>`).join('')}
     <div class="set-row"><span>Eget kort</span><span class="voice-ctl">
@@ -169,7 +164,7 @@ function transitSettingsHTML() {
     <div class="set-row"><span>Stjerner når hun er kommet frem</span><select id="trBonus">${[0, 1, 2, 3, 5].map(v => `<option value="${v}" ${v === t.bonus ? 'selected' : ''}>${v ? v + ' ⭐' : 'Ingen'}</option>`).join('')}</select></div>
     <div class="set-row"><label class="sr-label"><input type="checkbox" class="toggle" id="trRep" ${t.repeat ? 'checked' : ''}> 🔁 Gentag beskeden højt hvert 20. sekund</label></div>
     <div class="set-row"><label class="sr-label"><input type="checkbox" class="toggle" id="trWake" ${t.wake ? 'checked' : ''}> 💡 Hold skærmen tændt mens kortet vises</label></div>
-    <p class="note">Tallet på et kort viser rækkefølgen på forsiden. Stjerner gives højst ${TRANSIT_DAILY_STARS} gange om dagen.</p>
+    <p class="note">Tallet på et kort viser rækkefølgen, kortene vises i. Stjerner gives højst ${TRANSIT_DAILY_STARS} gange om dagen.</p>
   </section>`;
 }
 

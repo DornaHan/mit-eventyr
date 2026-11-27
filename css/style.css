@@ -98,6 +98,14 @@ ul { list-style: none; margin: 0; padding: 0; }
 /* ---------- Hjem ---------- */
 .home-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
 @media (min-width: 900px) { .home-grid { grid-template-columns: 360px 1fr; align-items: start; } }
+/* Mobil og tablet: spillene øverst, derefter hilsen, rutine og missioner. */
+@media (max-width: 899px) { .home-grid .menu { order: -1; } }
+/* Plads til alle knapper i topbaren på smalle skærme */
+@media (max-width: 480px) {
+  .home .topbar { gap: 6px; }
+  .home .topbar .icon-btn { width: 50px; height: 50px; font-size: 1.4rem; }
+  .home .topbar .pill { padding: 6px 14px; font-size: 1.25rem; }
+}
 .home-side { display: flex; flex-direction: column; gap: 16px; }
 .hero { display: flex; align-items: center; gap: 14px; }
 .hero-avatar { border: none; background: radial-gradient(circle, #FFF6D8 0%, rgba(255, 255, 255, 0) 70%); position: relative; padding: 4px 18px 4px 4px; border-radius: 24px; flex: none; }
@@ -120,7 +128,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 .t-icon { font-size: 3.4rem; line-height: 1.1; animation: bob 4s ease-in-out infinite; }
 .tile:nth-child(2n) .t-icon { animation-delay: -2s; }
 .t-label { font-size: 1.25rem; font-weight: 800; line-height: 1.15; }
-.t-sub { font-size: .95rem; color: var(--muted); font-weight: 600; line-height: 1.15; }
+.t-sub { font-size: .95rem; color: var(--muted); font-weight: 600; line-height: 1.15; hyphens: auto; overflow-wrap: anywhere; max-width: 100%; }
 
 /* ---------- Intro ---------- */
 .intro-card { max-width: 720px; margin: 0 auto; text-align: center; }

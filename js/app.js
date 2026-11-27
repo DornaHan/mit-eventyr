@@ -516,6 +516,7 @@ SCREENS.home = () => {
     <header class="topbar">
       <div class="pill points" aria-label="Stjerner">⭐ <b class="pts">${state.points}</b></div>
       <div class="spacer"></div>${soundBtn()}
+      ${transitTopBtn()}
       <button class="icon-btn" data-act="players" aria-label="Skift spiller">👥</button>
       <button class="icon-btn" id="parentBtn" aria-label="Forældreområde">👪</button>
     </header>
@@ -525,7 +526,6 @@ SCREENS.home = () => {
           <button class="hero-avatar" id="editAvatar" aria-label="Skift udseende">${avatarHTML(p, 'lg')}<span class="edit-badge">👕</span></button>
           <div class="hero-text"><h1>Hej ${esc(p.name)}!</h1><p>${lim ? 'Godt spillet i dag 🌙' : 'Hvad vil du lege i dag?'}</p></div>
         </section>
-        ${transitHomeHTML()}
         ${routineHomeHTML()}
         <section class="card missions">
           <h2>🗺️ Dagens missioner</h2>
