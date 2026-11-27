@@ -7,13 +7,13 @@
    Hæv VERSION, når filer tilføjes eller fjernes fra CORE.
    ========================================================= */
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'mit-eventyr-app-' + VERSION;
 const FONT_CACHE = 'mit-eventyr-fonts';
 const NET_TIMEOUT = 4000;
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
-  'js/avatar.js', 'js/app.js', 'js/games.js', 'js/coloring.js', 'js/routine.js', 'js/transit.js',
+  'js/avatar.js', 'js/app.js', 'js/games.js', 'js/coloring.js', 'js/routine.js', 'js/transit.js', 'js/calm.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
 

@@ -73,6 +73,7 @@ const MISSION_POOL = [
   { id: 'puzzle2', text: 'Læg to puslespil', icon: '🖼️', goal: 2, metric: d => d.puzzles || 0, game: 'puslespil' },
   { id: 'fish5', text: 'Fang fem fisk', icon: '🎣', goal: 5, metric: d => d.fish || 0, game: 'fiskeri' },
   { id: 'color1', text: 'Farvelæg en tegning', icon: '🎨', goal: 1, metric: d => d.colorings || 0, game: 'farvelaeg' },
+  { id: 'calm1', text: 'Øv en rolig øvelse i “Ro på”', icon: '🫧', goal: 1, metric: d => d.calms || 0 },
 ];
 
 /* ---------- Rutiner (morgen og aften): forslag til trin ---------- */
@@ -133,6 +134,7 @@ function defaultState() {
     routines: { morgen: defaultRoutine('morgen'), aften: defaultRoutine('aften') },
     transit: { enabled: true, cards: ['spise', 'toilet', 'taender', 'bad', 'toej', 'jakke', 'bil', 'seng'], custom: [], bonus: 2, repeat: true, wake: true },
     gallery: [],
+    calm: { enabled: true, off: [], bonus: 1 },
     profile: { name: '', figure: 'barn', skin: 's2', hairStyle: 'kort', hairColor: 'h2', outfit: 'bluse', outfitColor: 'o3', shoes: 'sh1', glasses: 'ingen', hat: 'ingen', wings: 'ingen', backpack: 'ingen', pet: 'ingen', magic: 'ingen', world: 'sky' },
     points: 0, earned: 0, owned: [],
     stats: { completed: 0, byGame: {}, tried: [], records: {}, daysPlayed: [] },
@@ -371,6 +373,7 @@ const app = () => $('#app');
 function go(screen, arg) {
   stopGame();
   if (typeof transitLeave === 'function') transitLeave();
+  if (typeof calmLeave === 'function') calmLeave();
   current = { screen, arg };
   document.body.classList.toggle('focus', screen === 'transitGo');
   render();
@@ -507,7 +510,7 @@ SCREENS.home = () => {
   const tiles = GAMES.filter(g => isEnabled(g.id)).map(g => `
     <button class="tile" data-game="${g.id}" style="--c:${g.color}">
       <span class="t-icon">${g.icon}</span><span class="t-label">${g.menu}</span><span class="t-sub">${g.title}</span>
-    </button>`).join('') + `
+    </button>`).join('') + calmTileHTML() + `
     <button class="tile" id="rewardsTile" style="--c:#FFF1C2">
       <span class="t-icon">⭐</span><span class="t-label">Mine belønninger</span><span class="t-sub">Butik og min rejse</span>
     </button>`;
@@ -543,6 +546,7 @@ SCREENS.home = () => {
   $('#parentBtn').onclick = () => go('parentGate');
   bindRoutineHome();
   bindTransitHome();
+  bindCalmHome();
   newly.forEach((m, i) => setTimeout(() => toast(`🎉 Mission klaret! +${MISSION_POINTS} ⭐`), i * 600));
 };
 
@@ -561,9 +565,11 @@ SCREENS.limit = () => {
       <div class="end-actions">
         ${isEnabled('raket') ? `<button class="btn primary big" id="calmBtn">🌈 Rolig-raketten</button>` : ''}
         ${isEnabled('farvelaeg') ? `<button class="btn primary big" id="colorBtn">🎨 Farvelæg</button>` : ''}
+        ${state.calm.enabled ? `<button class="btn soft big" id="feelBtn">🫧 Ro på</button>` : ''}
         <button class="btn soft big" data-act="home">🏠 Hjem</button>
       </div>
     </div></div>`;
+  if ($('#feelBtn')) $('#feelBtn').onclick = () => go('calm');
   if ($('#calmBtn')) $('#calmBtn').onclick = () => go('intro', 'raket');
   if ($('#colorBtn')) $('#colorBtn').onclick = () => go('intro', 'farvelaeg');
   say('Godt spillet i dag! Nu er det tid til en pause.');
@@ -1018,9 +1024,10 @@ SCREENS.parent = () => {
     <section class="card"><h2>Daglige spilgrænser</h2>
       <div class="set-row"><span>Antal spil pr. dag</span>${sel('id="limG"', s.dailyGames, [[0, 'Ingen grænse'], [2, '2 spil'], [3, '3 spil'], [5, '5 spil'], [8, '8 spil'], [10, '10 spil']])}</div>
       <div class="set-row"><span>Spilletid pr. dag</span>${sel('id="limM"', s.dailyMinutes, [[0, 'Ingen grænse'], [10, '10 min'], [15, '15 min'], [20, '20 min'], [30, '30 min'], [45, '45 min'], [60, '60 min']])}</div>
-      <p class="note">Når grænsen er nået, får barnet en venlig besked. Et spil i gang afbrydes aldrig, og de rolige aktiviteter (Rolig-raketten og Farvelæg) samt morgenrutinen er altid åbne.</p>
+      <p class="note">Når grænsen er nået, får barnet en venlig besked. Et spil i gang afbrydes aldrig, og de rolige aktiviteter (Rolig-raketten, Farvelæg og Ro på) samt rutinerne er altid åbne.</p>
     </section>
 
+    ${calmSettingsHTML()}
     ${transitSettingsHTML()}
     ${routineSettingsHTML()}
 
@@ -1048,6 +1055,7 @@ SCREENS.parent = () => {
   bindVoiceSettings();
   bindRoutineSettings();
   bindTransitSettings();
+  bindCalmSettings();
   $$('[data-show]').forEach(b => { b.onclick = () => { switchPlayer(b.dataset.show); SCREENS.parent(); window.scrollTo(0, 0); }; });
   $$('[data-del]').forEach(b => confirmButton(b, () => {
     const name = root.players[b.dataset.del].profile.name;
