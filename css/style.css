@@ -612,6 +612,17 @@ body.focus { background: #FFFDF6; }
 .pr-name small { color: var(--muted); font-weight: 600; }
 .pr-tag { font-weight: 700; color: var(--muted); padding: 0 8px; }
 
+/* ---------- Kategorier ---------- */
+.tile-cat { min-height: 180px; }
+.tile-cat .t-icon { font-size: 3.8rem; }
+.t-mini { display: flex; gap: 4px; margin-top: 4px; }
+.t-mini i { font-style: normal; font-size: 1.3rem; background: rgba(255, 255, 255, .75); border-radius: 10px; width: 34px; height: 34px; display: grid; place-items: center; }
+.cat-menu { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); max-width: 900px; }
+.cat-menu .tile { min-height: 210px; }
+.cat-menu .t-icon { font-size: 4.6rem; }
+.cat-menu .t-label { font-size: 1.5rem; }
+.cat-menu .t-sub { font-size: 1.05rem; }
+
 /* ---------- Ro på (store følelser) ---------- */
 .calm .center { text-align: center; }
 .calm .screen-h { margin-top: 6px; }

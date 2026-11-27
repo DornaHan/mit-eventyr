@@ -28,6 +28,15 @@ const GAMES = [
   { id: 'raket', menu: 'Ro og afslapning', title: 'Rolig-raketten', icon: '🌈', color: '#D4F1F4', short: 'Træk vejret med raketten 🚀', speak: 'Træk vejret ind, når raketten flyver op. Pust ud, når den lander.' },
 ];
 const GAME = id => GAMES.find(g => g.id === id);
+
+/* Kategorier på forsiden: få, store valg i stedet for mange spil på én gang. */
+const GAME_CATS = [
+  { id: 'kig', icon: '👀', name: 'Kig og find', color: '#FFE7EF', games: ['memory', 'forskel', 'fokus'] },
+  { id: 'byg', icon: '🧩', name: 'Byg og løs', color: '#EDE5FF', games: ['puslespil', 'monster'] },
+  { id: 'fart', icon: '🎣', name: 'Fang og fart', color: '#D9F2FF', games: ['fiskeri', 'stopgo'] },
+  { id: 'ro', icon: '🎨', name: 'Tegne og slappe af', color: '#FFF0D6', games: ['farvelaeg', 'raket'] },
+];
+const catGames = c => c.games.filter(id => GAME(id) && state.settings.enabled[id] !== false).map(GAME);
 /* "Sådan gør du" som piktogrammer (vises på spillets intro). */
 const HOW = {
   fokus: [['👀', 'Kig på figuren'], ['🔍', 'Find de ens'], ['👆', 'Tryk på dem']],
@@ -140,7 +149,7 @@ function defaultState() {
     stats: { completed: 0, byGame: {}, tried: [], records: {}, daysPlayed: [] },
     days: {},
     missions: { date: '', list: [] },
-    settings: { sound: true, speech: true, voice: '', speechRate: 0.95, enabled, levels, dailyGames: 0, dailyMinutes: 0, diffCount: 0 },
+    settings: { sound: true, speech: true, voice: '', speechRate: 0.95, enabled, levels, categories: true, dailyGames: 0, dailyMinutes: 0, diffCount: 0 },
   };
 }
 
@@ -507,10 +516,17 @@ SCREENS.home = () => {
     const v = Math.min(def.metric(d), def.goal);
     return `<li class="mission ${m.done ? 'done' : ''}"><span class="m-icon">${def.icon}</span><span class="m-text">${def.text}</span><span class="m-prog">${m.done ? '✅' : dotsHTML(v, def.goal)}</span></li>`;
   }).join('');
-  const tiles = GAMES.filter(g => isEnabled(g.id)).map(g => `
+  const gameTile = g => `
     <button class="tile" data-game="${g.id}" style="--c:${g.color}">
       <span class="t-icon">${g.icon}</span><span class="t-label">${g.menu}</span><span class="t-sub">${g.title}</span>
-    </button>`).join('') + calmTileHTML() + `
+    </button>`;
+  const tiles = (state.settings.categories
+    ? GAME_CATS.map(c => ({ c, gs: catGames(c) })).filter(x => x.gs.length).map(({ c, gs }) => gs.length === 1 ? gameTile(gs[0]) : `
+    <button class="tile tile-cat" data-cat="${c.id}" style="--c:${c.color}">
+      <span class="t-icon">${c.icon}</span><span class="t-label">${c.name}</span>
+      <span class="t-mini" aria-hidden="true">${gs.map(g => `<i>${g.icon}</i>`).join('')}</span>
+    </button>`).join('')
+    : GAMES.filter(g => isEnabled(g.id)).map(gameTile).join('')) + calmTileHTML() + `
     <button class="tile" id="rewardsTile" style="--c:#FFF1C2">
       <span class="t-icon">⭐</span><span class="t-label">Mine belønninger</span><span class="t-sub">Butik og min rejse</span>
     </button>`;
@@ -541,6 +557,7 @@ SCREENS.home = () => {
   </div>`;
 
   $$('.tile[data-game]').forEach(b => { b.onclick = () => { sfx('tap'); openGame(b.dataset.game); }; });
+  $$('.tile[data-cat]').forEach(b => { b.onclick = () => { sfx('tap'); go('cat', b.dataset.cat); }; });
   $('#rewardsTile').onclick = () => { sfx('tap'); go('rewards', 'shop'); };
   $('#editAvatar').onclick = () => { sfx('tap'); go('creator'); };
   $('#parentBtn').onclick = () => go('parentGate');
@@ -548,6 +565,21 @@ SCREENS.home = () => {
   bindTransitHome();
   bindCalmHome();
   newly.forEach((m, i) => setTimeout(() => toast(`🎉 Mission klaret! +${MISSION_POINTS} ⭐`), i * 600));
+};
+
+/* ---------- En kategori: kun de få spil, der hører til ---------- */
+SCREENS.cat = id => {
+  const c = GAME_CATS.find(x => x.id === id), gs = c ? catGames(c) : [];
+  if (!gs.length) return go('home');
+  app().innerHTML = `<div class="screen cat">${topbar({ back: true })}
+    <h1 class="screen-h">${c.icon} ${c.name}</h1>
+    <nav class="menu cat-menu" aria-label="${esc(c.name)}">${gs.map(g => `
+      <button class="tile" data-game="${g.id}" style="--c:${g.color}">
+        <span class="t-icon">${g.icon}</span><span class="t-label">${g.menu}</span><span class="t-sub">${g.short}</span>
+      </button>`).join('')}</nav>
+  </div>`;
+  $$('.tile[data-game]').forEach(b => { b.onclick = () => { sfx('tap'); openGame(b.dataset.game); }; });
+  say(c.name + '. Hvad vil du lege?');
 };
 
 function openGame(id) {
@@ -1017,6 +1049,8 @@ SCREENS.parent = () => {
     </section>
 
     <section class="card"><h2>Tilgængelige spil og sværhedsgrader</h2>
+      <div class="set-row"><label class="sr-label"><input type="checkbox" class="toggle" id="catT" ${s.categories ? 'checked' : ''}> 🗂️ Saml spillene i kategorier på forsiden</label></div>
+      <p class="note">Med kategorier ser barnet kun ${GAME_CATS.map(c => c.icon + ' ' + c.name).join(', ')} – og vælger spillet bagefter. Det er mindre overvældende for de mindste. Er der kun ét spil slået til i en kategori, vises spillet direkte.</p>
       ${GAMES.map(g => `<div class="set-row"><label class="sr-label"><input type="checkbox" class="toggle" data-en="${g.id}" ${isEnabled(g.id) ? 'checked' : ''}> ${g.icon} ${g.title}</label>${sel(`data-lv="${g.id}" aria-label="Sværhedsgrad for ${g.title}"`, s.levels[g.id] || 'alle', lvOpts)}</div>`).join('')}
       <div class="set-row"><span>🔍 Antal forskelle i “Find forskellen”</span>${sel('id="diffSel"', s.diffCount, [[0, 'Automatisk (3 / 4 / 5)'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6']])}</div>
     </section>
@@ -1048,6 +1082,7 @@ SCREENS.parent = () => {
   $$('[data-en]').forEach(i => { i.onchange = () => { s.enabled[i.dataset.en] = i.checked; save(); }; });
   $$('[data-lv]').forEach(x => { x.onchange = () => { s.levels[x.dataset.lv] = x.value; save(); }; });
   $('#diffSel').onchange = e => { s.diffCount = +e.target.value; save(); };
+  $('#catT').onchange = e => { s.categories = e.target.checked; save(); };
   $('#limG').onchange = e => { s.dailyGames = +e.target.value; save(); };
   $('#limM').onchange = e => { s.dailyMinutes = +e.target.value; save(); };
   $('#sndT').onchange = e => { s.sound = e.target.checked; save(); $$('[data-act=sound]').forEach(b => { b.textContent = s.sound ? '🔊' : '🔇'; }); };
