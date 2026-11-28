@@ -145,6 +145,8 @@ ul { list-style: none; margin: 0; padding: 0; }
 .lv-let { background: #E3F9EA; box-shadow: 0 5px 0 #A8E3BE; }
 .lv-mellem { background: #FFF5D6; box-shadow: 0 5px 0 #F2D78A; }
 .lv-svaer { background: #FFE3E3; box-shadow: 0 5px 0 #F2B0B0; }
+.lv-ekspert { background: #EDE3FF; box-shadow: 0 5px 0 #C9B5F2; }
+.lv-mester { background: #FFF0C2; box-shadow: 0 5px 0 #E8C766; }
 .start-here { position: absolute; top: -12px; right: -4px; background: var(--gold); color: #fff; border-radius: 999px; padding: 2px 10px; font-size: .95rem; }
 
 .demo-row { display: flex; gap: 10px; font-size: 2.4rem; flex-wrap: wrap; justify-content: center; }
@@ -412,7 +414,9 @@ ul { list-style: none; margin: 0; padding: 0; }
 .pz-piece {
   width: clamp(64px, calc(min(86vw, 400px) / var(--n) - 8px), 120px); aspect-ratio: 1; padding: 0; border: none; border-radius: 12px;
   overflow: hidden; background: #fff; box-shadow: 0 4px 0 var(--line), var(--shadow); touch-action: none; cursor: grab; transition: transform .15s;
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
 }
+.pz-piece svg { pointer-events: none; }
 .pz-piece.sel { box-shadow: 0 0 0 4px #FFC24B, 0 4px 0 var(--line); transform: scale(1.06); }
 .pz-piece.ghosted { opacity: .3; }
 .pz-drag { position: fixed; z-index: 50; pointer-events: none; transform: translate(-50%, -50%) scale(1.1); box-shadow: 0 12px 26px rgba(0, 0, 0, .25); cursor: grabbing; }
@@ -627,6 +631,8 @@ body.focus { background: #FFFDF6; }
 .calm .center { text-align: center; }
 .calm .screen-h { margin-top: 6px; }
 .tile-calm { box-shadow: 0 0 0 3px #A8E0BA, 0 6px 0 rgba(58, 51, 80, .09), var(--shadow); }
+.cm-gh { font-size: 1.3rem; margin: 6px 0 10px; text-align: center; }
+.cm-feel.good .cm-f { background: #FFF8DC; }
 .cm-feel { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-bottom: 18px; }
 .cm-f { border: none; border-radius: 28px; background: #fff; padding: 16px 8px 14px; font: inherit; font-size: 1.3rem; font-weight: 800; color: inherit;
   display: flex; flex-direction: column; align-items: center; gap: 6px; box-shadow: 0 6px 0 var(--line), var(--shadow); transition: transform .15s; }

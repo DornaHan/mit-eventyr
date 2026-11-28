@@ -1,14 +1,19 @@
 'use strict';
 /* =========================================================
    Ro på – hjælp til store følelser (følelsesregulering).
-   1) Barnet vælger, hvordan det har det (store ansigter).
-   2) Appen anerkender følelsen og foreslår 4 rolige øvelser.
+   1) Barnet vælger, hvordan det har det (store ansigter) – både gode følelser og store følelser.
+   2) Appen anerkender følelsen og foreslår 4 øvelser (rolige ved store følelser, glade ved gode).
    3) Øvelsen guides med stort billede, oplæsning og nedtælling.
-   4) "Hvordan har du det nu?" – grøn / gul / rød.
+   4) "Hvordan har du det nu?" – grøn / gul / rød. (Ved gode følelser: en lille fejring i stedet.)
    Forældre kan vælge øvelser fra og læse tips til samregulering.
    ========================================================= */
 
+/* good: true = positiv følelse (vises i sin egen gruppe og slutter med en fejring). */
 const CALM_FEELINGS = [
+  { id: 'glad', good: true, icon: '😄', text: 'Glad', ok: 'Hvor dejligt, at du er glad! Glæde bliver større, når man deler den.', ideas: ['fortael', 'dans', 'tak', 'highfive'] },
+  { id: 'stolt', good: true, icon: '😎', text: 'Stolt', ok: 'Hvor flot! Du må gerne være stolt af dig selv.', ideas: ['superhelt', 'fortael', 'highfive', 'tegn'] },
+  { id: 'rolig', good: true, icon: '😌', text: 'Rolig', ok: 'Hvor dejligt, at du er rolig. Det er et godt tidspunkt at øve en rolig øvelse.', ideas: ['ballon', 'skildpadde', 'firkant', 'tak'] },
+  { id: 'glaeder', good: true, icon: '🤩', text: 'Glæder mig', ok: 'Hvor spændende! Når man glæder sig, kan kroppen blive helt boblende.', ideas: ['dans', 'fortael', 'blomst', 'tegn'] },
   { id: 'sur', icon: '😠', text: 'Sur', ok: 'Det er okay at være sur. Lad os få kroppen rolig sammen.', ideas: ['vaeg', 'citron', 'ballon', 'ryst'] },
   { id: 'ked', icon: '😢', text: 'Ked af det', ok: 'Det er okay at være ked af det. Du er ikke alene.', ideas: ['kram', 'ballon', 'vand', 'tegn'] },
   { id: 'bange', icon: '😟', text: 'Bange', ok: 'Det er okay at være bange. Du er tryg her.', ideas: ['skildpadde', 'firkant', 'sanser', 'kram'] },
@@ -57,6 +62,20 @@ const CALM_IDEAS = [
   { id: 'tael', icon: '🔢', text: 'Tælle til 10', intro: 'Vi tæller langsomt til ti. Træk vejret imens.',
     phases: Array.from({ length: 10 }, (_, i) => ({ icon: String(i + 1), num: true, text: 'Tæl langsomt', say: String(i + 1), secs: 2, scale: 1 + i * 0.04 })) },
   { id: 'sanser', icon: '👀', text: 'Se, røre, høre', senses: true, intro: 'Kig dig omkring. Tryk, hver gang du finder noget.' },
+  { id: 'tak', icon: '💛', text: 'Tre gode ting', senses: true, steps: [{ icon: '💛', text: 'ting du er glad for', n: 3 }], intro: 'Tænk på noget, du er glad for. Sig det højt, og tryk.' },
+  { id: 'dans', icon: '🕺', text: 'Glædesdans', intro: 'Vi danser en glædesdans!',
+    phases: reps(2, [
+      { icon: '🕺', text: 'Dans en glædesdans!', say: 'Dans en glædesdans', secs: 12, anim: 'shake', count: true },
+      { icon: '🙌', text: 'Arme op – hurra!', say: 'Arme helt op. Hurra!', secs: 4, scale: 1.5 },
+    ]).concat([{ icon: '😊', text: 'Træk vejret og smil', say: 'Træk vejret dybt ind. Og smil', secs: 5, scale: 1.3 }]) },
+  { id: 'superhelt', icon: '🦸', text: 'Superhelte-stillingen', intro: 'Stå som en superhelt. Du er stærk og stolt.',
+    phases: [
+      { icon: '🦸', text: 'Hænderne i siden – brystet frem', say: 'Stå som en superhelt. Hænderne i siden, og brystet frem', secs: 8, scale: 1.3, count: true },
+      { icon: '😊', text: 'Sig: Det klarede jeg!', say: 'Sig højt: Det klarede jeg!', secs: 5, scale: 1.5 },
+      { icon: '🦸', text: 'Træk vejret dybt', say: 'Træk vejret dybt ind. Og pust ud', secs: 6, scale: 1.2 },
+    ] },
+  { id: 'fortael', icon: '💬', text: 'Fortælle en voksen', card: 'Fortæl en voksen, hvorfor du har det godt. Glæde bliver større, når man deler den.' },
+  { id: 'highfive', icon: '🙌', text: 'High five', card: 'Giv en voksen en stor high five – eller et glædes-kram!' },
   { id: 'vand', icon: '💧', text: 'Drikke koldt vand', card: 'Drik et glas koldt vand. Små tår.' },
   { id: 'kram', icon: '🤗', text: 'Få et kram', card: 'Få et stort kram af en voksen – eller kram din bamse.' },
   { id: 'hule', icon: '🏕️', text: 'Mit rolige sted', card: 'Gå hen til dit rolige sted. Tag en pude eller et tæppe med.' },
@@ -85,7 +104,7 @@ const calmLater = (fn, ms) => { calmTimers.push(setTimeout(fn, ms)); };
 function calmTileHTML() {
   if (!calmCfg().enabled) return '';
   return `<button class="tile tile-calm" id="calmTile" style="--c:#DDF3E4">
-    <span class="t-icon">🫧</span><span class="t-label">Ro på</span><span class="t-sub">Når jeg har store følelser</span>
+    <span class="t-icon">🫧</span><span class="t-label">Ro på</span><span class="t-sub">Hvordan har jeg det?</span>
   </button>`;
 }
 function bindCalmHome() {
@@ -96,8 +115,9 @@ function bindCalmHome() {
 SCREENS.calm = () => {
   app().innerHTML = `<div class="screen calm">${topbar({ back: true })}
     <h1 class="screen-h">🫧 Hvordan har du det?</h1>
-    <div class="cm-feel">${CALM_FEELINGS.map(f => `<button class="cm-f" data-feel="${f.id}"><span class="cm-face">${f.icon}</span><span>${f.text}</span></button>`).join('')}</div>
-    <div class="center"><button class="btn soft" id="calmAll">💡 Alle rolige ideer</button></div>
+    ${[[true, '☀️ Jeg har det godt'], [false, '🌧️ Jeg har store følelser']].map(([good, h]) => `<h2 class="cm-gh">${h}</h2>
+    <div class="cm-feel ${good ? 'good' : ''}">${CALM_FEELINGS.filter(f => !!f.good === good).map(f => `<button class="cm-f" data-feel="${f.id}"><span class="cm-face">${f.icon}</span><span>${f.text}</span></button>`).join('')}</div>`).join('')}
+    <div class="center"><button class="btn soft" id="calmAll">💡 Alle ideer</button></div>
   </div>`;
   $$('[data-feel]').forEach(b => { b.onclick = () => { sfx('tap'); go('calmPick', b.dataset.feel); }; });
   $('#calmAll').onclick = () => { sfx('tap'); go('calmPick', ''); };
@@ -125,11 +145,13 @@ SCREENS.calmPick = (fid, showAll) => {
     <h1 class="screen-h">Hvad vil du prøve?</h1>
     <div class="tr-grid">${list.map(btn).join('')}</div>
     <div class="center end-actions">
+      ${f && f.good ? `<button class="btn primary" id="calmJust">💛 Jeg ville bare fortælle det</button>` : ''}
       ${list !== all ? `<button class="btn soft" id="calmMore">💡 Flere ideer</button>` : ''}
       <button class="btn soft" id="calmBack">⬅ Tilbage</button>
     </div>
   </div>`;
   $$('[data-idea]').forEach(b => { b.onclick = () => { sfx('tap'); startIdea(b.dataset.idea, fid); }; });
+  if ($('#calmJust')) $('#calmJust').onclick = () => { sfx('tap'); calmGood({ f: fid }, false); };
   if ($('#calmMore')) $('#calmMore').onclick = () => { sfx('tap'); SCREENS.calmPick(fid, true); window.scrollTo(0, 0); };
   $('#calmBack').onclick = () => go('calm');
   if (!showAll) say((f ? f.ok + ' ' : '') + 'Hvad vil du prøve?');
@@ -152,7 +174,8 @@ SCREENS.calmDo = arg => {
     </div>
     <div class="tg-label">${x.icon} ${esc(x.text)}</div>`;
   const back = () => go('calmPick', arg.f || '');
-  const finish = () => go('calmCheck', arg);
+  const f = calmFeeling(arg.f);
+  const finish = () => (f && f.good ? calmGood(arg, true) : go('calmCheck', arg));
 
   if (x.card) {
     app().innerHTML = `<div class="screen tg cm-do">${head}
@@ -167,29 +190,30 @@ SCREENS.calmDo = arg => {
   }
 
   if (x.senses) {
+    const steps = x.steps || CALM_SENSES;
     let si = 0, got = 0;
     app().innerHTML = `<div class="screen tg cm-do">${head}
       <div class="cm-sense" id="cmSense"></div>
     </div>`;
     $('#cmBack').onclick = back;
     const draw = () => {
-      const s = CALM_SENSES[si];
+      const s = steps[si];
       $('#cmSense').innerHTML = `
         <div class="cm-text">Find <b>${s.n}</b> ${s.text}</div>
         <button class="cm-tap" id="cmTap" aria-label="Jeg fandt én">${s.icon}</button>
         <div class="cm-dots">${Array.from({ length: s.n }, (_, i) => `<span class="${i < got ? 'on' : ''}"></span>`).join('')}</div>
-        <div class="cm-steps">${CALM_SENSES.map((z, i) => `<span class="${i < si ? 'done' : i === si ? 'now' : ''}">${z.icon} ${z.n}</span>`).join('')}</div>`;
+        <div class="cm-steps">${steps.length < 2 ? '' : steps.map((z, i) => `<span class="${i < si ? 'done' : i === si ? 'now' : ''}">${z.icon} ${z.n}</span>`).join('')}</div>`;
       $('#cmTap').onclick = () => {
         got++; sfx('tap');
         if (got >= s.n) {
           sfx('good'); si++; got = 0;
-          if (si >= CALM_SENSES.length) return finish();
-          draw(); say(`Godt! Find nu ${CALM_SENSES[si].n} ${CALM_SENSES[si].text}.`);
+          if (si >= steps.length) return finish();
+          draw(); say(`Godt! Find nu ${steps[si].n} ${steps[si].text}.`);
         } else draw();
       };
     };
     draw();
-    say(x.intro + ` Find ${CALM_SENSES[0].n} ${CALM_SENSES[0].text}.`);
+    say(x.intro + ` Find ${steps[0].n} ${steps[0].text}.`);
     return;
   }
 
@@ -306,6 +330,36 @@ function calmResult(arg, t) {
   say(line);
 }
 
+/* ---------- 4b. Gode følelser: en lille fejring ---------- */
+function calmGood(arg, didIdea) {
+  const d = day(), c = calmCfg(), st = state.stats;
+  let stars = 0;
+  if (didIdea) {
+    d.calms = (d.calms || 0) + 1;
+    st.records.total_calms = (st.records.total_calms || 0) + 1;
+    stars = c.bonus && d.calms <= CALM_DAILY_STARS ? c.bonus : 0;
+    if (stars) addPoints(stars);
+    save();
+  }
+  const f = calmFeeling(arg.f);
+  sfx('win');
+  const h = didIdea ? 'Godt gået!' : 'Tak, fordi du fortalte det!';
+  const line = f && f.id === 'stolt' ? 'Du må være rigtig stolt af dig selv.' : 'Det er dejligt at have det godt.';
+  app().innerHTML = `<div class="screen calm"><div class="card end-card">
+    <div class="floaters" aria-hidden="true">${['☀️', '💛', '✨', '😊', '💛', '✨'].map((e, i) => `<span style="left:${8 + i * 16}%;animation-delay:${i * 0.8}s">${e}</span>`).join('')}</div>
+    <div class="dance">${avatarHTML(state.profile, 'md')}</div>
+    <h1>${h} 💛</h1>
+    <p class="big-line">${line}</p>
+    ${stars ? `<div class="total">+${stars} ⭐</div>` : ''}
+    <div class="end-actions">
+      <button class="btn soft big" id="cmAgain">🔁 Én til</button>
+      <button class="btn primary big" data-act="home">🏠 Hjem</button>
+    </div>
+  </div></div>`;
+  $('#cmAgain').onclick = () => { sfx('tap'); SCREENS.calmPick(arg.f || '', true); window.scrollTo(0, 0); };
+  say(h + ' ' + line);
+}
+
 /* ---------- Forældreområde ---------- */
 const CALM_TIPS = [
   ['🧊', 'Rolig voksen først', 'Barnet låner din ro. Sænk stemmen, gå ned i øjenhøjde, og træk selv vejret langsomt og synligt.'],
@@ -328,10 +382,11 @@ function calmSettingsHTML() {
     for (const k in v.feel || {}) feel[k] = (feel[k] || 0) + v.feel[k];
     if (v.calmRes) for (const k in res) res[k] += v.calmRes[k] || 0;
   }
-  const feelTxt = CALM_FEELINGS.filter(f => feel[f.id]).map(f => `${f.icon} ${f.text}: <b>${feel[f.id]}</b>`).join(' · ');
+  const feelLine = good => CALM_FEELINGS.filter(f => !!f.good === good && feel[f.id]).map(f => `${f.icon} ${f.text}: <b>${feel[f.id]}</b>`).join(' · ');
+  const feelTxt = [feelLine(true), feelLine(false)].filter(Boolean).join('<br>');
   const best = Object.keys(help).filter(calmIdea).sort((a, b) => help[b] - help[a]).slice(0, 3).map(id => `${calmIdea(id).icon} ${calmIdea(id).text}`).join(', ');
   return `<section class="card" id="cmSettings"><h2>🫧 Ro på – store følelser</h2>
-    <p class="note">Når barnet er sur, ked af det eller “vild i kroppen”, kan I åbne <b>Ro på</b> fra forsiden. Hun vælger et ansigt, får følelsen anerkendt og vælger en rolig øvelse med stort billede, oplæsning og nedtælling. Til sidst: “Hvordan har du det nu?” 🟢 🟡 🔴.</p>
+    <p class="note">Når barnet er sur, ked af det eller “vild i kroppen”, kan I åbne <b>Ro på</b> fra forsiden. Hun vælger et ansigt, får følelsen anerkendt og vælger en rolig øvelse med stort billede, oplæsning og nedtælling. Til sidst: “Hvordan har du det nu?” 🟢 🟡 🔴.<br>Hun kan også vælge en god følelse (glad, stolt, rolig, glæder mig). Så får hun glade aktiviteter og en lille fejring – og I får også et billede af de gode dage.</p>
     <div class="set-row"><label class="sr-label"><input type="checkbox" class="toggle" id="cmOn" ${c.enabled ? 'checked' : ''}> Vis “Ro på” på forsiden</label></div>
     <div class="opt-title">Øvelser (tryk for at slå til/fra)</div>
     <div class="tr-choose">${CALM_IDEAS.map(x => { const on = !c.off.includes(x.id); return `<button class="tr-c ${on ? 'on' : ''}" data-cmi="${x.id}" aria-pressed="${on}">${picto(x.icon, x.text, 'sm')}</button>`; }).join('')}</div>
