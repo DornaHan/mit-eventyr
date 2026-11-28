@@ -18,7 +18,7 @@ const fmtDate = k => { const [, m, d] = k.split('-'); return `${+d}/${+m}`; };
 /* ---------- Spil og niveauer ---------- */
 const GAMES = [
   { id: 'fokus', menu: 'Koncentration', title: 'Fokusmissionen', icon: '🧠', color: '#FFD6E5', short: 'Find alle de ens figurer 👀', speak: 'Find alle figurerne, der ligner den øverst.' },
-  { id: 'memory', menu: 'Hukommelse', title: 'Hukommelsesdetektiven', icon: '🧩', color: '#D6ECFF', short: 'Vend to kort. Find to ens 🃏', speak: 'Vend to kort. Find to, der er ens.' },
+  { id: 'memory', extraLevels: true, menu: 'Hukommelse', title: 'Hukommelsesdetektiven', icon: '🧩', color: '#D6ECFF', short: 'Vend to kort. Find to ens 🃏', speak: 'Vend to kort. Find to, der er ens.' },
   { id: 'stopgo', menu: 'Reaktion', title: 'Stop og gå', icon: '🚀', color: '#D9F7E3', short: 'Tryk ved frøen 🐸 · Vent ved uglen 🦉', speak: 'Tryk, når du ser frøen. Vent, når du ser uglen.' },
   { id: 'forskel', menu: 'Find forskellen', title: 'Find forskellen', icon: '🔍', color: '#FFF0CC', short: 'Find det, der er anderledes 🔍', speak: 'Kig på de to billeder. Tryk på det, der er anderledes.' },
   { id: 'monster', menu: 'Logik', title: 'Mønster-mesteren', icon: '🎯', color: '#E8DEFF', short: 'Hvad kommer så? 🤔', speak: 'Kig på mønstret. Hvad kommer så?' },
@@ -60,11 +60,15 @@ const LEVELS = [
   { id: 'let', name: 'Let', dot: '🟢', desc: 'Få ting · god tid' },
   { id: 'mellem', name: 'Mellem', dot: '🟡', desc: 'Lidt flere ting' },
   { id: 'svaer', name: 'Svær', dot: '🔴', desc: 'Stor udfordring' },
+  // Ekstra niveauer – kun for spil med extraLevels: true.
+  { id: 'ekspert', name: 'Ekspert', dot: '🟣', desc: 'Mange kort · tænk dig om', extra: true },
+  { id: 'mester', name: 'Mester', dot: '🏆', desc: 'Den største udfordring', extra: true },
 ];
+const LEVEL_ORDER = LEVELS.map(l => l.id);
 const LEVEL = id => LEVELS.find(l => l.id === id);
 const LEVEL_RULES = { alle: ['let', 'mellem', 'svaer'], let: ['let'], letmellem: ['let', 'mellem'], mellem: ['mellem'], svaer: ['svaer'] };
 
-const POINTS = { let: 10, mellem: 15, svaer: 20 };
+const POINTS = { let: 10, mellem: 15, svaer: 20, ekspert: 25, mester: 30 };
 const RETRY_BONUS = 5;
 const MISSION_POINTS = 15;
 
@@ -251,7 +255,12 @@ function gameStats(id) {
   return state.stats.byGame[id];
 }
 const isEnabled = id => state.settings.enabled[id] !== false;
-const allowedLevels = id => LEVEL_RULES[state.settings.levels[id] || 'alle'] || LEVEL_RULES.alle;
+const allowedLevels = id => {
+  const rule = state.settings.levels[id] || 'alle', base = LEVEL_RULES[rule] || LEVEL_RULES.alle;
+  // "Frit valg" og "Kun Svær" giver også Ekspert og Mester i spil, der har dem.
+  const g = GAME(id);
+  return g && g.extraLevels && (rule === 'alle' || rule === 'svaer') ? base.concat(['ekspert', 'mester']) : base;
+};
 const isOwned = (slot, it) => !it.price || state.owned.includes(slot + ':' + it.id);
 function addPoints(n) { state.points += n; state.earned += n; }
 function limitReached() {
@@ -636,6 +645,7 @@ const ENCOURAGE = ['Næsten! Prøv igen 💛', 'Godt forsøg!', 'Prøv en gang t
 function stopGame() {
   Timer.clear();
   session = null;
+  document.querySelectorAll('.pz-drag').forEach(n => n.remove()); // brikker der trækkes ligger på <body>
   setPaused(false);
   stopSpeech();
 }
@@ -707,13 +717,12 @@ function finishGame(s) {
   if (!st.tried.includes(id)) { st.tried.push(id); d.newGames = (d.newGames || 0) + 1; }
   d.games++; d.byGame[id] = (d.byGame[id] || 0) + 1;
   gs.completed++; gs.levels[level] = (gs.levels[level] || 0) + 1;
-  const order = ['let', 'mellem', 'svaer'];
-  if (!gs.best || order.indexOf(level) > order.indexOf(gs.best)) gs.best = level;
+  if (!gs.best || LEVEL_ORDER.indexOf(level) > LEVEL_ORDER.indexOf(gs.best)) gs.best = level;
   st.completed++;
   if (!st.daysPlayed.includes(todayStr())) st.daysPlayed.push(todayStr());
   if (d.games > (st.records.maxGamesDay || 0)) st.records.maxGamesDay = d.games;
 
-  const lines = [[level === 'svaer' ? 'Svær udfordring klaret' : 'Spil gennemført', POINTS[level]]];
+  const lines = [[{ svaer: 'Svær udfordring klaret', ekspert: 'Ekspert-udfordring klaret', mester: 'Mester-udfordring klaret 🏆' }[level] || 'Spil gennemført', POINTS[level]]];
   if (s.mistakes > 0) lines.push(['Du prøvede igen – sejt!', RETRY_BONUS]);
   lines.forEach(l => addPoints(l[1]));
   checkMissions().forEach(m => lines.push(['Mission: ' + m.text, MISSION_POINTS]));
@@ -727,7 +736,7 @@ SCREENS.end = r => {
   const g = GAME(r.id);
   const head = pick(['Du klarede det!', 'Hvor er du sej!', 'Du kan godt!', 'Super flot klaret!']);
   const sub = g.id === 'raket' ? 'Du er helt rolig nu 🌙' : pick(['Du bliver bedre og bedre 🌟', 'Du gav ikke op 💪', 'Det var en flot indsats ✨']);
-  const next = { let: 'mellem', mellem: 'svaer' }[r.level];
+  const next = LEVEL_ORDER[LEVEL_ORDER.indexOf(r.level) + 1];
   const canNext = next && allowedLevels(r.id).includes(next);
   app().innerHTML = `<div class="screen">${topbar({ back: true })}
     <div class="card end-card">
@@ -1011,12 +1020,12 @@ SCREENS.parent = () => {
     days.push({ label: i === 0 ? 'I dag' : wd[dt.getDay()], g: v.games || 0, m: Math.round((v.seconds || 0) / 60), r: (v.rt && v.rt.morgen && v.rt.morgen.done ? '☀️' : '') + (v.rt && v.rt.aften && v.rt.aften.done ? '🌙' : '') });
   }
   const maxG = Math.max(1, ...days.map(x => x.g));
-  const lvOpts = [['alle', 'Barnet vælger frit'], ['let', 'Kun Let'], ['letmellem', 'Let og Mellem'], ['mellem', 'Kun Mellem'], ['svaer', 'Kun Svær']];
+  const lvOpts = [['alle', 'Barnet vælger frit'], ['let', 'Kun Let'], ['letmellem', 'Let og Mellem'], ['mellem', 'Kun Mellem'], ['svaer', 'Kun Svær (+ Ekspert/Mester)']];
   const sel = (attr, val, opts) => `<select ${attr}>${opts.map(([v, l]) => `<option value="${v}" ${String(v) === String(val) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   const stat = (i, v, l) => `<div class="stat"><div class="si">${i}</div><b>${v}</b><small>${l}</small></div>`;
   const rows = GAMES.map(g => {
     const b = st.byGame[g.id] || { played: 0, completed: 0, levels: {}, last: null };
-    return `<tr><td>${g.icon} ${g.title}</td><td>${b.played}</td><td>${b.completed}</td><td>${b.levels.let || 0} / ${b.levels.mellem || 0} / ${b.levels.svaer || 0}</td><td>${b.last ? fmtDate(b.last) : '–'}</td></tr>`;
+    return `<tr><td>${g.icon} ${g.title}</td><td>${b.played}</td><td>${b.completed}</td><td>${b.levels.let || 0} / ${b.levels.mellem || 0} / ${b.levels.svaer || 0}${g.extraLevels ? ` · 🟣 ${b.levels.ekspert || 0} · 🏆 ${b.levels.mester || 0}` : ''}</td><td>${b.last ? fmtDate(b.last) : '–'}</td></tr>`;
   }).join('');
   const r = st.records;
 

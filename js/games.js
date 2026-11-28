@@ -23,8 +23,11 @@ const DEMOS = {
    A. Hukommelsesdetektiven
    --------------------------------------------------------- */
 GAME_IMPL.memory = api => {
-  const plan = { let: [2, 3], mellem: [3, 5], svaer: [6, 8] }[api.level];   // par pr. runde – stiger gradvist
-  const peek = { let: 2200, mellem: 1400, svaer: 0 }[api.level];          // hjælp: kig på kortene først
+  const plan = { let: [2, 3], mellem: [3, 5], svaer: [6, 8], ekspert: [8, 10, 12], mester: [10, 12, 15] }[api.level];   // par pr. runde – stiger gradvist
+  const peek = { let: 2200, mellem: 1400 }[api.level] || 0;                // hjælp: kig på kortene først
+  const back = { ekspert: 900, mester: 700 }[api.level] || 1200;          // hvor længe forkerte kort vises
+  // Mester: kortene bytter plads efter et par fejl i træk – så skal man huske igen.
+  const swapAfter = api.level === 'mester' ? 3 : 0;
   const POOL = ['🐶', '🐱', '🐰', '🦊', '🐻', '🐼', '🐸', '🐵', '🦁', '🐯', '🐨', '🐷', '🐮', '🐔', '🦄', '🐙'];
   const total = plan.reduce((a, b) => a + b, 0);
   let round = 0, foundTotal = 0;
@@ -34,11 +37,11 @@ GAME_IMPL.memory = api => {
     const n = plan[round];
     const faces = sample(POOL, n);
     const cards = shuffle([...faces, ...faces]);
-    const cols = cards.length <= 4 ? 2 : cards.length <= 6 ? 3 : 4;
+    const cols = cards.length <= 4 ? 2 : cards.length <= 6 ? 3 : cards.length <= 16 ? 4 : cards.length <= 20 ? 5 : 6;
     api.stage.innerHTML = `<div class="mem-grid" style="--cols:${cols}">${cards.map((f, i) =>
       `<button class="mem-card" data-i="${i}" aria-label="Kort ${i + 1}"><span class="face back">⭐</span><span class="face front">${f}</span></button>`).join('')}</div>`;
     const els = $$('.mem-card', api.stage);
-    let open = [], found = 0, lock = false;
+    let open = [], found = 0, lock = false, misses = 0;
 
     if (peek) {
       lock = true;
@@ -60,7 +63,7 @@ GAME_IMPL.memory = api => {
       if (cards[a.dataset.i] === cards[b.dataset.i]) {
         api.wait(400, () => {
           a.classList.add('matched'); b.classList.add('matched');
-          open = []; lock = false; found++; foundTotal++;
+          open = []; lock = false; found++; foundTotal++; misses = 0;
           api.metric('pairs'); api.progress(foundTotal, total); api.good();
           if (found === n) {
             api.record('maxPairsRound', n);
@@ -70,9 +73,24 @@ GAME_IMPL.memory = api => {
         });
       } else {
         api.oops(pick(['Næsten! Husk hvor de var 💛', 'Godt forsøg! Prøv igen', 'De var ikke ens – prøv igen 😊']));
-        api.wait(1200, () => { a.classList.remove('flip'); b.classList.remove('flip'); open = []; lock = false; });
+        misses++;
+        api.wait(back, () => {
+          a.classList.remove('flip'); b.classList.remove('flip'); open = []; lock = false;
+          if (swapAfter && misses >= swapAfter) { misses = 0; swapTwo(); }
+        });
       }
     }));
+
+    // Byt to skjulte kort (kun Mester). Kortene ryster, så man kan se, at noget er flyttet.
+    function swapTwo() {
+      const hidden = els.filter(e => !e.classList.contains('matched') && !e.classList.contains('flip'));
+      if (hidden.length < 4) return;
+      const [x, y] = sample(hidden, 2), i = +x.dataset.i, j = +y.dataset.i;
+      [cards[i], cards[j]] = [cards[j], cards[i]];
+      $('.front', x).textContent = cards[i]; $('.front', y).textContent = cards[j];
+      [x, y].forEach(e => { e.classList.remove('wiggle'); void e.offsetWidth; e.classList.add('wiggle'); });
+      api.bubble('Hov! To kort byttede plads 🔀');
+    }
   }
   startRound();
 };
@@ -438,10 +456,20 @@ GAME_IMPL.puslespil = api => {
       p.addEventListener('pointerdown', e => {
         if (e.button > 0) return;
         e.preventDefault();
-        const sx = e.clientX, sy = e.clientY;
+        const sx = e.clientX, sy = e.clientY, pid = e.pointerId;
         let drag = null;
-        try { p.setPointerCapture(e.pointerId); } catch (err) { /* */ }
+        // Lyt på hele vinduet (ikke kun brikken): på iPad når pointer-events ellers ikke altid frem,
+        // og brikken kan blive hængende på skærmen.
+        const stopScroll = ev => ev.preventDefault();
+        const cleanup = () => {
+          window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+          window.removeEventListener('touchmove', stopScroll);
+          if (drag) { drag.remove(); drag = null; }
+          p.classList.remove('ghosted');
+        };
         const move = ev => {
+          if (ev.pointerId !== pid) return;
+          if (!api.alive() || !p.isConnected) return cleanup();
           if (!drag && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 8) {
             const r = p.getBoundingClientRect();
             drag = p.cloneNode(true);
@@ -453,18 +481,22 @@ GAME_IMPL.puslespil = api => {
           if (drag) { drag.style.left = ev.clientX + 'px'; drag.style.top = ev.clientY + 'px'; }
         };
         const up = ev => {
-          p.removeEventListener('pointermove', move); p.removeEventListener('pointerup', up); p.removeEventListener('pointercancel', up);
-          if (drag) {
-            drag.remove(); p.classList.remove('ghosted');
-            if (ev.type === 'pointerup') {
-              const el = document.elementFromPoint(ev.clientX, ev.clientY);
-              const slot = el && el.closest('.pz-slot');
-              if (slot && !slot.classList.contains('filled')) tryPlace(p, slot);
-            }
-          } else if (ev.type === 'pointerup') { api.sfx('tap'); select(sel === p ? null : p); }
+          if (ev.pointerId !== pid) return;
+          const dragged = !!drag;
+          cleanup();
+          if (ev.type !== 'pointerup' || !api.alive() || !p.isConnected) return;
+          if (dragged) {
+            const el = document.elementFromPoint(ev.clientX, ev.clientY);
+            const slot = el && el.closest('.pz-slot');
+            if (slot && !slot.classList.contains('filled')) tryPlace(p, slot);
+          } else { api.sfx('tap'); select(sel === p ? null : p); }
         };
-        p.addEventListener('pointermove', move); p.addEventListener('pointerup', up); p.addEventListener('pointercancel', up);
+        window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+        // iOS Safari: stop siden i at scrolle/zoome under træk, ellers afbrydes trækket (pointercancel).
+        window.addEventListener('touchmove', stopScroll, { passive: false });
       });
+      // iOS: undgå lang-tryk-menu, native træk og scroll når fingeren lander på en brik.
+      p.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
       p.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(sel === p ? null : p); } });
     });
   }
